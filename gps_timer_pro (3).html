@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GPS Timer Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --c-accent: #00e5b4;
+    --c-accent2: #ff6b35;
+    --c-dim: #1a2a2a;
+    --c-panel: #0d1f1f;
+    --c-bg: #081414;
+    --c-text: #e0fff8;
+    --c-muted: #5a8a80;
+    --c-warn: #ffcc00;
+    --c-danger: #ff4444;
+    --c-border: rgba(0,229,180,0.18);
+    --font-main: 'Orbitron', sans-serif;
+    --font-mono: 'Share Tech Mono', monospace;
+    --shadow-glow: 0 0 24px rgba(0,229,180,0.12);
+  }
+
+  body {
+    background: var(--c-bg);
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(0,229,180,0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(255,107,53,0.03) 0%, transparent 50%);
+    font-family: var(--font-main);
+    color: var(--c-text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+
+  .app {
+    background: var(--c-panel);
+    border: 1px solid var(--c-border);
+    border-radius: 24px;
+    padding: 24px;
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-glow), 0 32px 64px rgba(0,0,0,0.5);
+  }
+
+  .app::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(0,229,180,0.07) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--c-border);
+    padding-bottom: 14px;
+    gap: 8px;
+  }
+
+  .title {
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--c-accent);
+    letter-spacing: 3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .title-icon { font-size: 16px; }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Sound toggle */
+  .sound-toggle {
+    background: none;
+    border: 1px solid var(--c-border);
+    border-radius: 20px;
+    color: var(--c-muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 4px 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+
+  .sound-toggle:hover { border-color: rgba(0,229,180,0.4); color: var(--c-text); }
+  .sound-toggle.on { border-color: var(--c-accent); color: var(--c-accent); }
+
+  .sound-icon { font-size: 12px; }
+
+  /* GPS badge */
+  .gps-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--c-muted);
+    border: 1px solid var(--c-border);
+    border-radius: 20px;
+    padding: 4px 10px;
+    transition: all 0.3s;
+  }
+
+  .gps-badge.locked { border-color: rgba(0,229,180,0.35); }
+  .gps-badge.denied { border-color: rgba(255,204,0,0.3); }
+
+  .gps-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c-muted);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .gps-dot.active { background: var(--c-accent); animation: pulse 1.8s infinite; }
+  .gps-dot.searching { background: var(--c-warn); animation: pulse 0.6s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.25} }
+  @keyframes blink  { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  @keyframes shake  { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-3px)} 75%{transform:translateX(3px)} }
+  @keyframes popIn  { from{transform:scale(0.92);opacity:0} to{transform:scale(1);opacity:1} }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-5px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes ringGlow { 0%,100%{opacity:0.22} 50%{opacity:0.45} }
+  @keyframes ringDonePulse { 0%,100%{filter:drop-shadow(0 0 6px #ffd700) drop-shadow(0 0 18px #ffa500)} 50%{filter:drop-shadow(0 0 14px #ffd700) drop-shadow(0 0 36px #ff8c00)} }
+
+  .progress-circle.done-state {
+    stroke: #ffd700 !important;
+    animation: ringDonePulse 1.2s ease-in-out infinite;
+    transition: stroke 0.4s;
+  }
+
+  .time-display.done {
+    color: #ffd700 !important;
+    text-shadow: 0 0 40px rgba(255,215,0,0.5) !important;
+    animation: popIn 0.4s ease;
+  }
+
+  /* ── GPS INFO BAR ── */
+  .gps-info {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--c-muted);
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: rgba(0,0,0,0.2);
+    border-radius: 10px;
+    padding: 8px 12px;
+    border: 1px solid rgba(0,229,180,0.07);
+  }
+
+  .gps-field { display: flex; align-items: center; gap: 5px; }
+  .gps-field-label { opacity: 0.6; font-size: 10px; letter-spacing: 1px; }
+  .gps-coord { color: var(--c-accent); font-size: 11px; }
+
+  /* ── DISPLAY ZONE ── */
+  .display-zone {
+    text-align: center;
+    padding: 12px 0 6px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .ring-wrap {
+    position: absolute;
+    width: 210px;
+    height: 210px;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .ring-wrap svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+
+  .progress-bg {
+    fill: none;
+    stroke: rgba(0,229,180,0.06);
+    stroke-width: 3;
+  }
+
+  .progress-circle {
+    fill: none;
+    stroke: var(--c-accent);
+    stroke-width: 3;
+    stroke-dasharray: 534;
+    stroke-dashoffset: 534;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.3s;
+    filter: drop-shadow(0 0 4px currentColor);
+  }
+
+  .timer-label {
+    font-size: 9px;
+    letter-spacing: 4px;
+    color: var(--c-muted);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  .time-display {
+    font-family: var(--font-mono);
+    font-size: 76px;
+    font-weight: 400;
+    color: var(--c-accent);
+    letter-spacing: 4px;
+    line-height: 1;
+    transition: color 0.3s;
+    text-shadow: 0 0 30px rgba(0,229,180,0.25);
+  }
+
+  .time-display.warning { color: var(--c-warn); text-shadow: 0 0 30px rgba(255,204,0,0.3); }
+  .time-display.danger  { color: var(--c-danger); text-shadow: 0 0 30px rgba(255,68,68,0.4); animation: blink 0.5s infinite; }
+
+  .fraction {
+    font-size: 11px;
+    color: var(--c-muted);
+    font-family: var(--font-mono);
+    margin-top: 10px;
+    letter-spacing: 1px;
+  }
+
+  /* ── CUSTOM DURATION ── */
+  .custom-duration-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .custom-input {
+    flex: 1;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    color: var(--c-text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color 0.2s;
+    text-align: center;
+    letter-spacing: 2px;
+  }
+
+  .custom-input::placeholder { color: var(--c-muted); opacity: 0.6; font-size: 11px; }
+  .custom-input:focus { border-color: rgba(0,229,180,0.5); }
+
+  .custom-set-btn {
+    background: rgba(0,229,180,0.1);
+    border: 1px solid rgba(0,229,180,0.3);
+    border-radius: 10px;
+    color: var(--c-accent);
+    font-family: var(--font-main);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 9px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .custom-set-btn:hover { background: rgba(0,229,180,0.2); }
+  .custom-set-btn:active { transform: scale(0.95); }
+
+  /* ── PRESETS ── */
+  .section-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--c-muted);
+    text-transform: uppercase;
+    margin-bottom: 9px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--c-border);
+  }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+
+  .preset-btn {
+    background: rgba(0,229,180,0.04);
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    color: var(--c-text);
+    font-family: var(--font-main);
+    font-size: 10px;
+    padding: 9px 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .preset-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(0,229,180,0.15) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .preset-btn:hover { background: rgba(0,229,180,0.09); border-color: rgba(0,229,180,0.4); }
+  .preset-btn:hover::after { opacity: 1; }
+  .preset-btn.active { background: rgba(0,229,180,0.14); border-color: var(--c-accent); color: var(--c-accent); }
+  .preset-btn:active { transform: scale(0.94); }
+
+  .preset-btn .sec { font-size: 15px; font-weight: 700; font-family: var(--font-mono); display: block; }
+  .preset-btn .lab { font-size: 9px; color: var(--c-muted); display: block; margin-top: 2px; letter-spacing: 1px; }
+  .preset-btn .lab-secs { font-size: 8px; color: var(--c-accent2); display: block; margin-top: 2px; letter-spacing: 1px; opacity: 0.85; }
+  .preset-btn.active .lab { color: rgba(0,229,180,0.6); }
+
+  /* ── LAP NAME INPUT ── */
+  .lap-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,0,0,0.18);
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    padding: 6px 10px;
+  }
+  .lap-name-icon { font-size: 13px; flex-shrink: 0; }
+  .lap-name-input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--c-text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+  .lap-name-input::placeholder { color: var(--c-muted); opacity: 0.6; font-size: 11px; }
+  .lap-clear-btn {
+    background: none;
+    border: none;
+    color: var(--c-muted);
+    font-size: 11px;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: color 0.15s;
+    flex-shrink: 0;
+  }
+  .lap-clear-btn:hover { color: var(--c-danger); }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .ctrl-btn {
+    border: none;
+    border-radius: 50%;
+    width: 56px;
+    height: 56px;
+    font-family: var(--font-main);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2px;
+    outline: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .ctrl-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 30%, rgba(255,255,255,0.1) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .ctrl-btn:active { transform: scale(0.91); }
+
+  .btn-start {
+    background: linear-gradient(135deg, var(--c-accent), #00c49a);
+    color: #061a1a;
+    width: 72px;
+    height: 72px;
+    font-size: 10px;
+    box-shadow: 0 0 20px rgba(0,229,180,0.35), 0 4px 12px rgba(0,0,0,0.4);
+    border: none;
+  }
+
+  .btn-start:hover { box-shadow: 0 0 32px rgba(0,229,180,0.5), 0 4px 16px rgba(0,0,0,0.4); }
+
+  .btn-pause {
+    background: rgba(255,204,0,0.1);
+    border: 1px solid rgba(255,204,0,0.35);
+    color: var(--c-warn);
+    box-shadow: 0 0 12px rgba(255,204,0,0.1);
+  }
+  .btn-pause:hover { background: rgba(255,204,0,0.18); box-shadow: 0 0 20px rgba(255,204,0,0.2); }
+
+  .btn-reset {
+    background: rgba(255,68,68,0.08);
+    border: 1px solid rgba(255,68,68,0.28);
+    color: var(--c-danger);
+  }
+  .btn-reset:hover { background: rgba(255,68,68,0.18); }
+
+  .btn-lap {
+    background: rgba(255,107,53,0.08);
+    border: 1px solid rgba(255,107,53,0.28);
+    color: var(--c-accent2);
+  }
+  .btn-lap:hover { background: rgba(255,107,53,0.18); }
+
+  .icon { font-size: 20px; line-height: 1; }
+
+  /* ── LAPS ── */
+  .laps-section { overflow: hidden; }
+
+  .lap-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .lap-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0,229,180,0.04);
+    border: 1px solid var(--c-border);
+    border-radius: 9px;
+    padding: 7px 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    animation: slideIn 0.2s ease;
+  }
+
+  .lap-num  { color: var(--c-muted); font-size: 10px; min-width: 28px; }
+  .lap-mid  { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .lap-name-tag { color: #ffd700; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .lap-time { color: var(--c-accent); font-weight: 700; font-size: 12px; }
+  .lap-delta { color: var(--c-accent2); font-size: 10px; }
+  .lap-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 120px; }
+  .lap-stamp { color: var(--c-accent); font-size: 9px; letter-spacing: 1px; opacity: 0.85; }
+  .lap-tod  { font-size: 9px; letter-spacing: 0.5px; font-style: italic; }
+  .lap-tag  { color: var(--c-muted); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+
+  .no-laps {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--c-muted);
+    text-align: center;
+    padding: 18px;
+    letter-spacing: 1px;
+    border: 1px dashed rgba(0,229,180,0.12);
+    border-radius: 9px;
+    opacity: 0.7;
+  }
+
+  /* ── STATUS BAR ── */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid var(--c-border);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--c-muted);
+    letter-spacing: 1px;
+  }
+
+  .status-item { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+  .status-item--wide { align-items: flex-start; min-width: 100px; }
+  .status-key { font-size: 8px; letter-spacing: 2px; }
+  .status-val { color: var(--c-text); font-size: 11px; }
+  .status-datetime { color: var(--c-accent); font-size: 10px; letter-spacing: 1px; margin-top: 1px; }
+  .status-timeofday { font-size: 9px; letter-spacing: 1px; font-style: italic; margin-top: 1px; }
+
+  /* ── TOAST NOTIFICATION ── */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(13,31,31,0.95);
+    border: 1px solid var(--c-border);
+    border-radius: 30px;
+    padding: 10px 20px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--c-accent);
+    letter-spacing: 2px;
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+    white-space: nowrap;
+    backdrop-filter: blur(8px);
+    z-index: 999;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--c-muted); border-radius: 2px; }
+
+  /* ── LOGIN OVERLAY ── */
+  #loginOverlay {
+    position: fixed;
+    inset: 0;
+    background: var(--c-bg);
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(0,229,180,0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(255,107,53,0.04) 0%, transparent 50%);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    overflow-y: auto;
+  }
+
+  .login-card {
+    background: var(--c-panel);
+    border: 1px solid var(--c-border);
+    border-radius: 24px;
+    padding: 32px 28px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: var(--shadow-glow), 0 32px 64px rgba(0,0,0,0.5);
+    position: relative;
+    overflow: hidden;
+    animation: popIn 0.4s ease;
+  }
+
+  .login-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(0,229,180,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .login-logo {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .login-logo-icon {
+    font-size: 32px;
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .login-title {
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--c-accent);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+
+  .login-subtitle {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--c-muted);
+    letter-spacing: 2px;
+    margin-top: 4px;
+  }
+
+  .login-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .field-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--c-muted);
+    text-transform: uppercase;
+    font-family: var(--font-mono);
+  }
+
+  .field-input {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    color: var(--c-text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+    letter-spacing: 1px;
+  }
+
+  .field-input::placeholder { color: var(--c-muted); opacity: 0.5; font-size: 11px; }
+  .field-input:focus { border-color: rgba(0,229,180,0.55); box-shadow: 0 0 0 3px rgba(0,229,180,0.07); }
+  .field-input.error { border-color: rgba(255,68,68,0.6); animation: shake 0.3s; }
+
+  .gender-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .gender-btn {
+    flex: 1;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    color: var(--c-muted);
+    font-family: var(--font-main);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 10px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .gender-btn:hover { border-color: rgba(0,229,180,0.4); color: var(--c-text); }
+  .gender-btn.selected { background: rgba(0,229,180,0.14); border-color: var(--c-accent); color: var(--c-accent); }
+  .gender-btn.selected-f { background: rgba(255,107,53,0.1); border-color: var(--c-accent2); color: var(--c-accent2); }
+
+  .measurements-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+
+  .field-unit {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--c-accent2);
+    letter-spacing: 1px;
+    margin-top: 3px;
+    text-align: right;
+  }
+
+  .login-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--c-accent), #00c49a);
+    border: none;
+    border-radius: 12px;
+    color: #061a1a;
+    font-family: var(--font-main);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    padding: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 0 20px rgba(0,229,180,0.3), 0 4px 12px rgba(0,0,0,0.4);
+    text-transform: uppercase;
+  }
+
+  .login-btn:hover { box-shadow: 0 0 32px rgba(0,229,180,0.45), 0 4px 16px rgba(0,0,0,0.4); transform: translateY(-1px); }
+  .login-btn:active { transform: scale(0.97); }
+  .login-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .login-status {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-align: center;
+    margin-top: 12px;
+    min-height: 18px;
+    letter-spacing: 1px;
+    color: var(--c-muted);
+  }
+
+  .login-status.success { color: var(--c-accent); }
+  .login-status.error-msg { color: var(--c-danger); }
+
+  /* User badge in header */
+  .user-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--c-accent);
+    border: 1px solid rgba(0,229,180,0.25);
+    border-radius: 20px;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    max-width: 130px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .user-badge:hover { border-color: rgba(0,229,180,0.5); }
+  .user-badge-icon { font-size: 12px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════
+     LOGIN OVERLAY
+═══════════════════════════════════════════════════════ -->
+<div id="loginOverlay">
+  <div class="login-card">
+    <div class="login-logo">
+      <span class="login-logo-icon">▶</span>
+      <div class="login-title">KYC 1 BR</div>
+      <div class="login-subtitle">GPS TIMER PRO · REGISTER</div>
+    </div>
+
+    <div class="login-fields">
+
+      <!-- Name -->
+      <div class="field-group">
+        <label class="field-label">👤 Full Name</label>
+        <input class="field-input" id="ln_name" type="text" placeholder="Enter your name" autocomplete="off" spellcheck="false" maxlength="50"/>
+      </div>
+
+      <!-- Phone -->
+      <div class="field-group">
+        <label class="field-label">📞 Phone Number</label>
+        <input class="field-input" id="ln_phone" type="tel" placeholder="+91 XXXXX XXXXX" autocomplete="off" maxlength="15"/>
+      </div>
+
+      <!-- Gender -->
+      <div class="field-group">
+        <label class="field-label">⚧ Gender</label>
+        <div class="gender-row">
+          <button class="gender-btn" id="gBtn_M" onclick="selectGender('Male')">♂ MALE</button>
+          <button class="gender-btn" id="gBtn_F" onclick="selectGender('Female')">♀ FEMALE</button>
+        </div>
+      </div>
+
+      <!-- Measurements -->
+      <div class="field-group">
+        <label class="field-label">📏 Measurements</label>
+        <div class="measurements-row">
+          <div>
+            <input class="field-input" id="ln_height" type="number" placeholder="170" min="50" max="250" style="text-align:center"/>
+            <div class="field-unit">HEIGHT (cm)</div>
+          </div>
+          <div>
+            <input class="field-input" id="ln_weight" type="number" placeholder="70" min="10" max="300" style="text-align:center"/>
+            <div class="field-unit">WEIGHT (kg)</div>
+          </div>
+          <div>
+            <input class="field-input" id="ln_chest" type="number" placeholder="38" min="10" max="80" style="text-align:center"/>
+            <div class="field-unit">CHEST (in)</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <button class="login-btn" id="loginSubmitBtn" onclick="submitLogin()">
+      ▶ &nbsp; START SESSION
+    </button>
+    <div class="login-status" id="loginStatus"></div>
+
+    <div style="font-family:var(--font-mono);font-size:9px;color:var(--c-muted);text-align:center;margin-top:14px;letter-spacing:1px;opacity:0.6;">
+      Data saved securely to Google Sheets
+    </div>
+  </div>
+</div>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="title">
+      <span class="title-icon">▶</span>
+      KYC 1 BR
+    </div>
+    <div class="header-right">
+      <div class="user-badge" id="userBadge" onclick="showUserInfo()" title="Logged in user" style="display:none">
+        <span class="user-badge-icon">👤</span>
+        <span id="userBadgeName">--</span>
+      </div>
+      <button class="sound-toggle on" id="soundToggle" onclick="toggleSound()" title="Toggle sound">
+        <span class="sound-icon" id="soundIcon">🔊</span>
+        <span id="soundLabel">SND</span>
+      </button>
+      <div class="gps-badge" id="gpsBadge">
+        <div class="gps-dot searching" id="gpsDot"></div>
+        <span id="gpsStatus">ACQUIRING</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- GPS INFO -->
+  <div class="gps-info">
+    <div class="gps-field">
+      <span class="gps-field-label">LAT</span>
+      <span class="gps-coord" id="gpsLat">---.------</span>
+    </div>
+    <div class="gps-field">
+      <span class="gps-field-label">LNG</span>
+      <span class="gps-coord" id="gpsLng">---.------</span>
+    </div>
+    <div class="gps-field">
+      <span class="gps-field-label">ACC</span>
+      <span class="gps-coord" id="gpsAcc">-- m</span>
+    </div>
+  </div>
+
+  <!-- TIMER DISPLAY -->
+  <div class="display-zone">
+    <div class="ring-wrap">
+      <svg viewBox="0 0 190 190" xmlns="http://www.w3.org/2000/svg">
+        <circle class="progress-bg" cx="95" cy="95" r="88"/>
+        <circle class="progress-circle" id="progressCircle" cx="95" cy="95" r="88"/>
+      </svg>
+    </div>
+    <div class="timer-label" id="selectedLabel">STOPWATCH MODE</div>
+    <div class="time-display" id="timeDisplay">00:00</div>
+    <div class="fraction" id="fractionDisplay">-- / --</div>
+  </div>
+
+  <!-- CUSTOM DURATION -->
+  <div>
+    <div class="section-label">▪ CUSTOM DURATION</div>
+    <div class="custom-duration-row">
+      <input class="custom-input" id="customInput" type="text" placeholder="e.g. 2:30 or 90" maxlength="6" autocomplete="off" spellcheck="false"/>
+      <button class="custom-set-btn" onclick="setCustomDuration()">SET ▸</button>
+    </div>
+  </div>
+
+  <!-- PRESET GRID -->
+  <div>
+    <div class="section-label">▪ DURATION PRESETS</div>
+    <div class="preset-grid" id="presetGrid"></div>
+  </div>
+
+  <!-- LAP NAME INPUT -->
+  <div class="lap-name-row">
+    <span class="lap-name-icon">🏷</span>
+    <input class="lap-name-input" id="lapNameInput" type="text" placeholder="Lap name  (e.g. morning, halfnoon…)" maxlength="24" autocomplete="off" spellcheck="false"/>
+    <button class="lap-clear-btn" onclick="document.getElementById('lapNameInput').value=''" title="Clear">✕</button>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="ctrl-btn btn-reset" onclick="resetTimer()" title="Reset">
+      <span class="icon">⏹</span>
+      <span>RST</span>
+    </button>
+    <button class="ctrl-btn btn-start" id="startPauseBtn" onclick="toggleStartPause()">
+      <span class="icon" id="startIcon">▶</span>
+      <span id="startLabel">START</span>
+    </button>
+    <button class="ctrl-btn btn-lap" onclick="recordLap()" title="Record Lap">
+      <span class="icon">⊙</span>
+      <span>LAP</span>
+    </button>
+  </div>
+
+  <!-- LAPS -->
+  <div class="laps-section">
+    <div class="section-label">▪ LAP LOG</div>
+    <div class="lap-list" id="lapList">
+      <div class="no-laps">No laps recorded yet</div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <div class="status-item status-item--wide">
+      <span class="status-key">ELAPSED</span>
+      <span class="status-val" id="elapsedTotal">00:00</span>
+      <span class="status-datetime" id="statusDatetime">--</span>
+      <span class="status-timeofday" id="statusTimeOfDay">--</span>
+    </div>
+    <div class="status-item">
+      <span class="status-key">LAPS</span>
+      <span class="status-val" id="lapCount">0</span>
+    </div>
+    <div class="status-item">
+      <span class="status-key">BEST LAP</span>
+      <span class="status-val" id="bestLap">--:--</span>
+    </div>
+    <div class="status-item">
+      <span class="status-key">MODE</span>
+      <span class="status-val" id="modeDisplay">TESTER</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONSTANTS ──────────────────────────────────────────────
+const PRESETS = [
+  { s: 60,   label: ''  },
+  { s: 120,  label: ''  },
+  { s: 180,  label: ''  },
+  { s: 300,  label: ''  },
+  { s: 360,  label: ''  },
+  { s: 420,  label: ''  },
+  { s: 480,  label: ''  },
+  { s: 540,  label: ''  },
+  { s: 600,  label: '' },
+  { s: 720,  label: '' },
+  { s: 1200, label: '' },
+  { s: 1440, label: '' },
+];
+
+const CIRC = 2 * Math.PI * 88;
+
+// ── STATE ──────────────────────────────────────────────────
+let selectedDuration = 0;
+let timeLeft = 0;
+let elapsed = 0;
+let totalElapsed = 0;
+let running = false;
+let interval = null;
+let laps = [];
+let lapTimes = [];   // raw elapsed seconds at each lap
+let gpsCoords = null;
+let selectedIdx = -1;
+let soundEnabled = true;
+let beepInterval = null;  // repeating done-beep handle
+
+// ── AUDIO ENGINE ───────────────────────────────────────────
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTone({ freq = 80, type = 'sine', duration = 0.4, volume = 0.6, attack = 0.01, decay = 0.3, detune = 0 }) {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const compressor = ctx.createDynamicsCompressor();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    osc.detune.setValueAtTime(detune, ctx.currentTime);
+
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + attack);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+    osc.connect(gain);
+    gain.connect(compressor);
+    compressor.connect(ctx.destination);
+
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duration);
+  } catch(e) {}
+}
+
+// Deep bass boom — START
+function soundStart() {
+  playTone({ freq: 55, type: 'sine', duration: 0.6, volume: 0.7, attack: 0.01, decay: 0.5 });
+  setTimeout(() => playTone({ freq: 110, type: 'sine', duration: 0.3, volume: 0.4, attack: 0.01, decay: 0.25 }), 80);
+}
+
+// Soft tick — each second Tester ≤10s
+function soundTick() {
+  playTone({ freq: 200, type: 'square', duration: 0.08, volume: 0.25, attack: 0.002, decay: 0.07 });
+}
+
+// Deep warning double-blip — 20% remaining
+function soundWarning() {
+  playTone({ freq: 90, type: 'sawtooth', duration: 0.2, volume: 0.45, attack: 0.01, decay: 0.18 });
+  setTimeout(() => playTone({ freq: 90, type: 'sawtooth', duration: 0.2, volume: 0.45, attack: 0.01, decay: 0.18 }), 220);
+}
+
+// Massive deep finish boom
+function soundFinish() {
+  // sub-bass hit
+  playTone({ freq: 40, type: 'sine', duration: 1.2, volume: 0.9, attack: 0.005, decay: 1.1 });
+  // mid punch
+  setTimeout(() => playTone({ freq: 80, type: 'sine', duration: 0.7, volume: 0.6, attack: 0.01, decay: 0.6 }), 30);
+  // bright ring
+  setTimeout(() => playTone({ freq: 660, type: 'sine', duration: 0.5, volume: 0.3, attack: 0.02, decay: 0.45 }), 100);
+  setTimeout(() => playTone({ freq: 880, type: 'sine', duration: 0.4, volume: 0.2, attack: 0.02, decay: 0.35 }), 200);
+}
+
+// Repeating completion beep — 3 short high-low pulses, plays every 3s until stopped
+function soundDoneBeep() {
+  // Triple pulse: high → low → high
+  playTone({ freq: 880, type: 'sine', duration: 0.12, volume: 0.45, attack: 0.005, decay: 0.1 });
+  setTimeout(() => playTone({ freq: 440, type: 'sine', duration: 0.12, volume: 0.4, attack: 0.005, decay: 0.1 }), 150);
+  setTimeout(() => playTone({ freq: 880, type: 'sine', duration: 0.16, volume: 0.5, attack: 0.005, decay: 0.14 }), 300);
+}
+
+function startDoneBeeps() {
+  stopDoneBeeps();
+  soundDoneBeep();
+  beepInterval = setInterval(soundDoneBeep, 3000);
+}
+
+function stopDoneBeeps() {
+  if (beepInterval) { clearInterval(beepInterval); beepInterval = null; }
+}
+
+// Lap click
+function soundLap() {
+  playTone({ freq: 300, type: 'triangle', duration: 0.18, volume: 0.4, attack: 0.005, decay: 0.15 });
+  setTimeout(() => playTone({ freq: 450, type: 'triangle', duration: 0.12, volume: 0.25, attack: 0.005, decay: 0.1 }), 100);
+}
+
+// Pause/reset subtle click
+function soundClick() {
+  playTone({ freq: 120, type: 'sine', duration: 0.15, volume: 0.3, attack: 0.005, decay: 0.12 });
+}
+
+// ── SOUND TOGGLE ───────────────────────────────────────────
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById('soundToggle');
+  const icon = document.getElementById('soundIcon');
+  const label = document.getElementById('soundLabel');
+  if (soundEnabled) {
+    btn.classList.add('on');
+    icon.textContent = '🔊';
+    label.textContent = 'SND';
+    soundClick();
+  } else {
+    btn.classList.remove('on');
+    icon.textContent = '🔇';
+    label.textContent = 'MTE';
+  }
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+let toastTimeout;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── FORMAT ────────────────────────────────────────────────
+function fmt(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function parseDuration(str) {
+  str = str.trim();
+  // MM:SS
+  if (/^\d+:\d{1,2}$/.test(str)) {
+    const [m, s] = str.split(':').map(Number);
+    return m * 60 + s;
+  }
+  // plain seconds / minutes
+  const n = parseFloat(str);
+  if (!isNaN(n) && n > 0) {
+    // if ≤ 59 treat as minutes, else seconds
+    return n <= 59 ? Math.round(n * 60) : Math.round(n);
+  }
+  return null;
+}
+
+// ── PRESET GRID ───────────────────────────────────────────
+const grid = document.getElementById('presetGrid');
+PRESETS.forEach((p, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'preset-btn';
+  btn.id = 'preset_' + i;
+  const mins = p.s / 60;
+  btn.innerHTML = `<span class="sec">${p.label}</span><span class="lab">${mins % 1 === 0 ? mins + ' min' : p.s + 's'}</span><span class="lab-secs">${p.s}s</span>`;
+  btn.onclick = () => selectPreset(i);
+  grid.appendChild(btn);
+});
+
+function selectPreset(idx) {
+  if (running) return;
+  stopDoneBeeps();
+  // Tap active button again → deselect (free run / stopwatch mode)
+  if (selectedIdx === idx) {
+    selectedIdx = -1;
+    selectedDuration = 0;
+    timeLeft = 0;
+    elapsed = 0;
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('selectedLabel').textContent = 'STOPWATCH MODE';
+    document.getElementById('progressCircle').classList.remove('done-state');
+    soundClick();
+    updateDisplay();
+    return;
+  }
+  selectedIdx = idx;
+  selectedDuration = PRESETS[idx].s;
+  timeLeft = selectedDuration;
+  elapsed = 0;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('preset_' + idx).classList.add('active');
+  document.getElementById('selectedLabel').textContent = PRESETS[idx].label.toUpperCase() + ' TESTER';
+  document.getElementById('customInput').value = '';
+  document.getElementById('progressCircle').classList.remove('done-state');
+  soundClick();
+  updateDisplay();
+}
+
+// ── CUSTOM DURATION ────────────────────────────────────────
+function setCustomDuration() {
+  if (running) return;
+  stopDoneBeeps();
+  document.getElementById('progressCircle').classList.remove('done-state');
+  const val = document.getElementById('customInput').value;
+  const secs = parseDuration(val);
+  if (!secs || secs < 5 || secs > 86400) {
+    showToast('⚠ Enter a valid duration (e.g. 2:30 or 90)');
+    document.getElementById('customInput').style.borderColor = 'rgba(255,68,68,0.6)';
+    setTimeout(() => document.getElementById('customInput').style.borderColor = '', 1500);
+    return;
+  }
+  selectedDuration = secs;
+  timeLeft = secs;
+  elapsed = 0;
+  selectedIdx = -1;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  const m = Math.floor(secs / 60), s = secs % 60;
+  document.getElementById('selectedLabel').textContent = `${m}m ${s > 0 ? s + 's ' : ''}TESTER`;
+  soundClick();
+  updateDisplay();
+  showToast('✓ Duration set to ' + fmt(secs));
+}
+
+// Enter key support
+document.getElementById('customInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') setCustomDuration();
+});
+
+// ── DISPLAY UPDATE ────────────────────────────────────────
+let warningPlayed = false;
+
+function updateDisplay() {
+  const disp = document.getElementById('timeDisplay');
+  disp.textContent = selectedDuration > 0 ? fmt(timeLeft) : fmt(elapsed);
+
+  disp.className = 'time-display';
+  const circle = document.getElementById('progressCircle');
+
+  if (selectedDuration > 0 && running) {
+    if (timeLeft <= 10 && timeLeft > 0) {
+      disp.classList.add('danger');
+      circle.style.stroke = '#ff4444';
+    } else if (timeLeft <= Math.ceil(selectedDuration * 0.2)) {
+      disp.classList.add('warning');
+      circle.style.stroke = '#ffcc00';
+    } else {
+      circle.style.stroke = '#00e5b4';
+    }
+  } else {
+    circle.style.stroke = '#00e5b4';
+  }
+
+  const frac = document.getElementById('fractionDisplay');
+  if (selectedDuration > 0) {
+    frac.textContent = fmt(elapsed) + ' elapsed  /  ' + fmt(selectedDuration) + ' total';
+    const progress = elapsed / selectedDuration;
+    const offset = CIRC * (1 - Math.min(progress, 1));
+    circle.style.strokeDashoffset = offset;
+    circle.style.strokeDasharray = CIRC;
+  } else {
+    frac.textContent = 'free run mode';
+    circle.style.strokeDashoffset = CIRC;
+    circle.style.strokeDasharray = CIRC;
+  }
+
+  document.getElementById('elapsedTotal').textContent = fmt(totalElapsed);
+  document.getElementById('lapCount').textContent = laps.length;
+
+  // Best lap — compute interval deltas (lap N minus lap N-1)
+  if (lapTimes.length > 0) {
+    const deltas = lapTimes.map((t, i) => i === 0 ? t : t - lapTimes[i - 1]);
+    document.getElementById('bestLap').textContent = fmt(Math.min(...deltas));
+  } else {
+    document.getElementById('bestLap').textContent = '--:--';
+  }
+}
+
+// ── TIMER CONTROLS ────────────────────────────────────────
+function toggleStartPause() {
+  if (running) pauseTimer(); else startTimer();
+}
+
+function startTimer() {
+  // Resume AudioContext if suspended (browser autoplay policy)
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+
+  running = true;
+  warningPlayed = false;
+  stopDoneBeeps();
+  document.getElementById('startIcon').textContent = '⏸';
+  document.getElementById('startLabel').textContent = 'PAUSE';
+
+  if (selectedDuration > 0) {
+    document.getElementById('modeDisplay').textContent = 'TESTER';
+  } else {
+    document.getElementById('modeDisplay').textContent = 'STOPWATCH';
+    document.getElementById('selectedLabel').textContent = 'STOPWATCH MODE';
+    showToast('⏱ Stopwatch running — no preset selected');
+  }
+
+  soundStart();
+
+  interval = setInterval(() => {
+    elapsed++;
+    totalElapsed++;
+
+    if (selectedDuration > 0) {
+      timeLeft = Math.max(0, selectedDuration - elapsed);
+
+      // Warning at 20%
+      const warnThresh = Math.ceil(selectedDuration * 0.2);
+      if (timeLeft === warnThresh && !warningPlayed) {
+        soundWarning();
+        warningPlayed = true;
+        showToast('⚡ 20% remaining');
+      }
+
+      // Countdown ticks for last 10s
+      if (timeLeft <= 10 && timeLeft > 0) soundTick();
+
+      if (timeLeft === 0) {
+        clearInterval(interval);
+        running = false;
+        document.getElementById('startIcon').textContent = '▶';
+        document.getElementById('startLabel').textContent = 'START';
+        document.getElementById('modeDisplay').textContent = '✓ DONE';
+        document.getElementById('timeDisplay').classList.add('done');
+        document.getElementById('progressCircle').classList.add('done-state');
+        updateDisplay();
+        soundFinish();
+        startDoneBeeps();
+        showToast('🏁 Timer complete!');
+        return;
+      }
+    }
+
+    updateDisplay();
+  }, 1000);
+}
+
+function pauseTimer() {
+  running = false;
+  clearInterval(interval);
+  document.getElementById('startIcon').textContent = '▶';
+  document.getElementById('startLabel').textContent = 'RESUME';
+  soundClick();
+}
+
+function resetTimer() {
+  running = false;
+  clearInterval(interval);
+  stopDoneBeeps();
+  elapsed = 0;
+  timeLeft = selectedDuration;
+  warningPlayed = false;
+  document.getElementById('startIcon').textContent = '▶';
+  document.getElementById('startLabel').textContent = 'START';
+  document.getElementById('modeDisplay').textContent = selectedDuration > 0 ? 'TESTER' : 'STOPWATCH';
+  if (selectedDuration === 0) document.getElementById('selectedLabel').textContent = 'STOPWATCH MODE';
+  document.getElementById('timeDisplay').className = 'time-display';
+  const circle = document.getElementById('progressCircle');
+  circle.classList.remove('done-state');
+  circle.style.stroke = '#00e5b4';
+  soundClick();
+  updateDisplay();
+}
+
+// ── LAP ───────────────────────────────────────────────────
+function recordLap() {
+  if (!running && elapsed === 0) return;
+  const lapAt = elapsed;
+  lapTimes.push(lapAt);
+  const delta = lapTimes.length > 1 ? lapAt - lapTimes[lapTimes.length - 2] : lapAt;
+  const tag = gpsCoords
+    ? '▲ ' + gpsCoords.lat.toFixed(5) + ', ' + gpsCoords.lng.toFixed(5)
+    : '▲ no GPS lock';
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2,'0');
+  const mo = now.toLocaleString('en', { month: 'short' }).toUpperCase();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  const ss = String(now.getSeconds()).padStart(2,'0');
+  const stamp = `${dd} ${mo}  ${hh}:${mm}:${ss}`;
+  const tod = getTimeOfDay(now.getHours(), now.getMinutes());
+  const nameEl = document.getElementById('lapNameInput');
+  const lapName = nameEl.value.trim();
+  laps.unshift({ n: lapTimes.length, t: fmt(lapAt), delta: fmt(delta), tag, stamp, name: lapName, todLabel: tod.label, todColor: tod.color });
+  if (lapName) nameEl.value = '';
+  soundLap();
+  showToast(`Lap #${lapTimes.length}${lapName ? ' · ' + lapName : ''} — ${fmt(delta)}`);
+  renderLaps();
+  updateDisplay();
+}
+
+function renderLaps() {
+  const list = document.getElementById('lapList');
+  if (laps.length === 0) {
+    list.innerHTML = '<div class="no-laps">No laps recorded yet</div>';
+    return;
+  }
+  list.innerHTML = laps.map(l =>
+    `<div class="lap-item">
+      <span class="lap-num">#${String(l.n).padStart(2,'0')}</span>
+      <div class="lap-mid">
+        ${l.name ? `<span class="lap-name-tag">${l.name}</span>` : ''}
+        <span class="lap-time">${l.t}</span>
+        <span class="lap-delta">+${l.delta}</span>
+      </div>
+      <div class="lap-right">
+        <span class="lap-stamp">${l.stamp}</span>
+        <span class="lap-tod" style="color:${l.todColor}">${l.todLabel}</span>
+        <span class="lap-tag">${l.tag}</span>
+      </div>
+    </div>`
+  ).join('');
+}
+
+// ── GPS ───────────────────────────────────────────────────
+function initGPS() {
+  const dot    = document.getElementById('gpsDot');
+  const status = document.getElementById('gpsStatus');
+  const badge  = document.getElementById('gpsBadge');
+
+  if (!navigator.geolocation) {
+    dot.className = 'gps-dot';
+    status.textContent = 'UNAVAILABLE';
+    document.getElementById('gpsLat').textContent = 'N/A';
+    document.getElementById('gpsLng').textContent = 'N/A';
+    document.getElementById('gpsAcc').textContent = 'N/A';
+    return;
+  }
+
+  navigator.geolocation.watchPosition(pos => {
+    gpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    dot.className = 'gps-dot active';
+    status.textContent = 'LOCKED';
+    badge.className = 'gps-badge locked';
+    document.getElementById('gpsLat').textContent = pos.coords.latitude.toFixed(6);
+    document.getElementById('gpsLng').textContent = pos.coords.longitude.toFixed(6);
+    document.getElementById('gpsAcc').textContent = Math.round(pos.coords.accuracy) + ' m';
+  }, err => {
+    dot.className = 'gps-dot';
+    status.textContent = 'DEMO';
+    badge.className = 'gps-badge denied';
+    // Demo coords (Hyderabad)
+    document.getElementById('gpsLat').textContent = '17.494700';
+    document.getElementById('gpsLng').textContent = '78.399600';
+    document.getElementById('gpsAcc').textContent = 'demo';
+    gpsCoords = { lat: 17.4947, lng: 78.3996 };
+  }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+// ── LIVE CLOCK & TIME-OF-DAY ─────────────────────────────
+function getTimeOfDay(h, m) {
+  const total = h * 60 + m;
+  if (total >= 23 * 60 + 30 || total < 2 * 60 + 30)  return { label: '🌑 Mid Night',      color: '#7b68ee' };
+  if (total < 6 * 60 + 30)                             return { label: '🌌 Early Morning',  color: '#5f9ea0' };
+  if (total < 11 * 60 + 30)                            return { label: '🌅 Morning',        color: '#00e5b4' };
+  if (total < 15 * 60 + 30)                            return { label: '☀️ Half Noon',      color: '#ffcc00' };
+  if (total < 18 * 60 + 30)                            return { label: '🌇 Evening',        color: '#ff9f43' };
+  if (total < 19 * 60 + 30)                            return { label: '🌆 Late Evening',   color: '#ff6b35' };
+  return                                                       { label: '🌙 Night',          color: '#a29bfe' };
+}
+
+function updateClock() {
+  const now = new Date();
+  const h = now.getHours(), mn = now.getMinutes(), s = now.getSeconds();
+  const dd = String(now.getDate()).padStart(2,'0');
+  const mo = now.toLocaleString('en', { month: 'short' }).toUpperCase();
+  const yr = now.getFullYear();
+  const hh = String(h).padStart(2,'0');
+  const mm = String(mn).padStart(2,'0');
+  const ss = String(s).padStart(2,'0');
+
+  const dtEl = document.getElementById('statusDatetime');
+  const todEl = document.getElementById('statusTimeOfDay');
+  if (dtEl) dtEl.textContent = `${dd} ${mo} ${yr}  ${hh}:${mm}:${ss}`;
+
+  const tod = getTimeOfDay(h, mn);
+  if (todEl) {
+    todEl.textContent = tod.label;
+    todEl.style.color = tod.color;
+  }
+}
+
+updateClock();
+setInterval(updateClock, 1000);
+
+initGPS();
+updateDisplay();
+
+// ── LOGIN & GOOGLE SHEETS ─────────────────────────────────
+
+// ⚠️  REPLACE THIS URL with your deployed Google Apps Script Web App URL
+// Instructions:
+//  1. Open Google Sheets → Extensions → Apps Script
+//  2. Paste the Apps Script code (see README below) and deploy as Web App
+//  3. Copy the deployment URL and paste it here
+const SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzQAPacAT0n_SNG0WemTfizteh4tv5e6usbf5V3BzlFnhV4nHLDnX4blOmPuRQxe56q8A/exec';
+
+/*
+─────────────────────────────────────────────────────────────────
+GOOGLE APPS SCRIPT CODE — paste into your Apps Script editor:
+─────────────────────────────────────────────────────────────────
+function doGet(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var p = e.parameter;
+
+    // Add header row if sheet is empty
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        'Timestamp', 'Name', 'Phone', 'Gender',
+        'Height (cm)', 'Weight (kg)', 'Chest (in)', 'GPS Lat', 'GPS Lng'
+      ]);
+      var header = sheet.getRange(1, 1, 1, 9);
+      header.setFontWeight('bold');
+      header.setBackground('#0d1f1f');
+      header.setFontColor('#00e5b4');
+    }
+
+    sheet.appendRow([
+      p.timestamp, p.name, p.phone, p.gender,
+      p.height, p.weight, p.chest, p.lat, p.lng
+    ]);
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'success' }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch(err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+─────────────────────────────────────────────────────────────────
+*/
+
+let currentUser = null;
+let selectedGender = '';
+
+function selectGender(g) {
+  selectedGender = g;
+  const mBtn = document.getElementById('gBtn_M');
+  const fBtn = document.getElementById('gBtn_F');
+  if (g === 'Male') {
+    mBtn.className = 'gender-btn selected';
+    fBtn.className = 'gender-btn';
+  } else {
+    fBtn.className = 'gender-btn selected-f';
+    mBtn.className = 'gender-btn';
+  }
+}
+
+function setLoginStatus(msg, type = '') {
+  const el = document.getElementById('loginStatus');
+  el.textContent = msg;
+  el.className = 'login-status' + (type ? ' ' + type : '');
+}
+
+function markError(id) {
+  const el = document.getElementById(id);
+  el.classList.add('error');
+  setTimeout(() => el.classList.remove('error'), 1000);
+}
+
+async function submitLogin() {
+  const name   = document.getElementById('ln_name').value.trim();
+  const phone  = document.getElementById('ln_phone').value.trim();
+  const height = document.getElementById('ln_height').value.trim();
+  const weight = document.getElementById('ln_weight').value.trim();
+  const chest  = document.getElementById('ln_chest').value.trim();
+
+  // Validation
+  if (!name)   { markError('ln_name');   setLoginStatus('⚠ Name is required', 'error-msg'); return; }
+  if (!phone || phone.length < 7) { markError('ln_phone'); setLoginStatus('⚠ Enter a valid phone number', 'error-msg'); return; }
+  if (!selectedGender) { setLoginStatus('⚠ Please select gender', 'error-msg'); return; }
+  if (!height || +height < 50 || +height > 250) { markError('ln_height'); setLoginStatus('⚠ Enter valid height (50-250 cm)', 'error-msg'); return; }
+  if (!weight || +weight < 10 || +weight > 300) { markError('ln_weight'); setLoginStatus('⚠ Enter valid weight (10-300 kg)', 'error-msg'); return; }
+  if (!chest  || +chest  < 10 || +chest  > 80)  { markError('ln_chest');  setLoginStatus('⚠ Enter valid chest (10-80 in)', 'error-msg');  return; }
+
+  currentUser = { name, phone, gender: selectedGender, height, weight, chest };
+
+  const btn = document.getElementById('loginSubmitBtn');
+  btn.disabled = true;
+  setLoginStatus('⏳ Saving to Google Sheets…');
+
+  const payload = {
+    timestamp : new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+    name, phone,
+    gender    : selectedGender,
+    height    : +height,
+    weight    : +weight,
+    chest     : +chest,
+    lat       : gpsCoords ? gpsCoords.lat.toFixed(6) : 'N/A',
+    lng       : gpsCoords ? gpsCoords.lng.toFixed(6) : 'N/A'
+  };
+
+  // If webhook is configured, send to Google Sheets
+  if (SHEETS_WEBHOOK_URL && SHEETS_WEBHOOK_URL !== 'YOUR_GOOGLE_APPS_SCRIPT_WEBHOOK_URL_HERE') {
+    try {
+      // Use GET + URLSearchParams to avoid CORS preflight issues with Google Apps Script
+      const params = new URLSearchParams({
+        timestamp : payload.timestamp,
+        name      : payload.name,
+        phone     : payload.phone,
+        gender    : payload.gender,
+        height    : payload.height,
+        weight    : payload.weight,
+        chest     : payload.chest,
+        lat       : payload.lat,
+        lng       : payload.lng
+      });
+
+      await fetch(SHEETS_WEBHOOK_URL + '?' + params.toString(), {
+        method: 'GET',
+        mode: 'no-cors'
+      });
+
+      // no-cors means we can't read the response, but if no exception = data sent
+      setLoginStatus('✓ Saved to Google Sheets!', 'success');
+    } catch (err) {
+      setLoginStatus('⚠ Could not reach Sheets — proceeding', 'error-msg');
+      console.error('Sheets error:', err);
+    }
+  } else {
+    console.log('📋 User Registration:', payload);
+    setLoginStatus('✓ Logged in (Sheets URL not set)', 'success');
+  }
+
+  // Show user badge in header
+  document.getElementById('userBadgeName').textContent = name.split(' ')[0].toUpperCase();
+  document.getElementById('userBadge').style.display = 'flex';
+
+  // Hide overlay after short delay
+  setTimeout(() => {
+    document.getElementById('loginOverlay').style.transition = 'opacity 0.5s';
+    document.getElementById('loginOverlay').style.opacity = '0';
+    setTimeout(() => {
+      document.getElementById('loginOverlay').style.display = 'none';
+    }, 500);
+    showToast('👤 Welcome, ' + name.split(' ')[0] + '!');
+  }, 800);
+
+  btn.disabled = false;
+}
+
+// Enter key on last field triggers submit
+document.getElementById('ln_chest').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitLogin();
+});
+
+function showUserInfo() {
+  if (!currentUser) return;
+  showToast(`👤 ${currentUser.name} · ${currentUser.gender} · ${currentUser.height}cm · ${currentUser.weight}kg`);
+}
+</script>
+</body>
+</html>
